@@ -1,0 +1,27 @@
+// Davet linkiyle ilk kez gelen misafir, uzun/HTML/aynı adlar, üçüncü kişi, #oyun=ID, yerleşim görüntüleri.
+//   node araclar/iki-oyuncu.mjs test/cikti/arayuz-sahte.html test/arayuz-davet.mjs     (sunucu yalnız 127.0.0.1)
+import assert from 'node:assert/strict'; import fs from 'fs'; import { spawn } from 'child_process';
+export default async ({ a, tarayici, bekle, cek }) => {
+  const KAPI = 18124, U = `http://127.0.0.1:${KAPI}/`, AD = '<b>WWWWWWWWWWWWWWWWWW'; const yama = "import http from 'http'; const l = http.Server.prototype.listen; http.Server.prototype.listen = function (k, f) { return l.call(this, k, '127.0.0.1', f); };";
+  const sunucu = spawn(process.execPath, ['--import', 'data:text/javascript,' + encodeURIComponent(yama), 'sunucu.mjs', String(KAPI)], { stdio: 'ignore' }), html = fs.readFileSync('test/cikti/arayuz-sahte.html', 'utf8');
+  const olsun = (s, ad, f, arg = null, t = 40000) => s.waitForFunction(f, arg, { timeout: t, polling: 100 }).then(() => console.log('  tamam', ad), () => { throw new Error('OLMADI: ' + ad); });
+  const yeni = async () => { const c = await tarayici.newContext({ viewport: { width: 1280, height: 720 }, locale: 'tr-TR' }), s = await c.newPage(); s.on('pageerror', (e) => console.log('HATA', e.message)); await s.route(U, (r) => r.fulfill({ contentType: 'text/html; charset=utf-8', body: html })); return s; };
+  const adYaz = async (s, ad) => { await olsun(s, 'ad ekranı', () => window.__sf && document.querySelector('.ad-form input')); await s.locator('.ad-form input').fill(ad); await s.locator('.ad-form input').press('Enter'); };
+  try {
+    await a.route(U, (r) => r.fulfill({ contentType: 'text/html; charset=utf-8', body: html })); await bekle(1);
+    await a.goto(U + '#oyun=zindan', { waitUntil: 'commit' }); await adYaz(a, AD); await olsun(a, 'ana ekran', () => window.__sf.u.hub.ad === 'ana'); await a.evaluate(() => window.__sf.u.odaKur()); await olsun(a, 'oda', () => window.__sf.u.baglanti.hazir); const kod = await a.evaluate(() => window.__sf.u.baglanti.kod);
+    const b = await yeni(); await b.goto(`${U}#yol=ag&oda=${kod.toLowerCase()}&rol=katil`, { waitUntil: 'commit' }); await adYaz(b, AD);
+    for (const s of [a, b]) await olsun(s, 'davetli doğrudan odada', () => window.__sf.oturum.durum === 'bagli' && window.__sf.u.hub.ad === 'lobi'); assert.equal(await a.evaluate(() => window.__sf.u.hub.secili), 'zindan', '#oyun=ID seçili gelir');
+    assert.equal(await b.evaluate(() => document.querySelectorAll('.ikili b b').length), 0);
+    const c = await yeni(); await c.goto(`${U}#yol=ag&oda=${kod}&rol=katil`, { waitUntil: 'commit' }); await adYaz(c, 'Üçüncü'); await olsun(c, 'üçüncü kişiye oda dolu denir', () => /dolu/.test(document.querySelector('.hata-kutu')?.textContent || '')); assert.equal(await a.evaluate(() => window.__sf.oturum.durum), 'bagli'); await c.context().close();
+    const tasma = () => [...document.querySelectorAll('#arayuz button, #arayuz .kisi, #arayuz .pano, #arayuz h2')].filter((n) => { const r = n.getBoundingClientRect(); return r.width && (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) && !n.closest('.kaydir') && !n.closest('.k-ust'); }).map((n) => n.className + ':' + n.textContent.slice(0, 30));
+    const ust = () => { const l = [document.querySelector('.ikili'), document.querySelector('.ustbar')].map((n) => n.getBoundingClientRect()); return l[0].right > l[1].left && l[0].bottom > l[1].top ? 'üst çubuk çakışıyor ' + Math.round(l[0].right) + '>' + Math.round(l[1].left) : ''; };
+    const sorun = []; for (const [w, h] of [[1280, 720], [1920, 1080]]) { await b.setViewportSize({ width: w, height: h }); await bekle(1); await cek(b, `davet-lobi-${h}`); sorun.push(...(await b.evaluate(tasma)), await b.evaluate(ust)); }
+    // İkisi de sayfayı yeniler; davetli önce döner ve kuranı sabırla bekler.
+    await b.reload({ waitUntil: 'commit' }); await bekle(0.5); await a.reload({ waitUntil: 'commit' }); await olsun(a, 'kurana "Geri dön" önerilir', () => document.querySelector('.geri-don button')); await bekle(5); assert.equal(await b.evaluate(() => !!document.querySelector('.hata-kutu')), false, 'davetli hata görmemeli'); await a.evaluate(() => document.querySelector('.geri-don button').click()); for (const s of [a, b]) await olsun(s, 'ikisi de yeniledi, yeniden odadalar', () => window.__sf?.oturum.durum === 'bagli' && window.__sf.u.hub.ad === 'lobi');
+    await a.evaluate(() => window.__sf.baslat('fener', 'b1')); await olsun(b, 'oyun', () => window.__sf.sim?.bagli === true); await b.evaluate(() => { const { ui, u } = window.__sf; ui.altyazi('Kerem', 'Fırtına geliyor.', 60); u.oturum.sohbet('<img src=x onerror=alert(1)> ' + 'w'.repeat(200)); }); await bekle(1); for (const [w, h] of [[1920, 1080], [1280, 720]]) { await b.setViewportSize({ width: w, height: h }); await bekle(1); await cek(b, `davet-oyun-${h}`); sorun.push(...(await b.evaluate(tasma))); } assert.equal(await a.evaluate(() => document.querySelectorAll('.sohbet img').length), 0);
+    assert.deepEqual(sorun.filter(Boolean), []);
+    await b.evaluate(() => window.__sf.u.odadanCik()); assert.equal(await b.evaluate(() => location.hash), '', 'ayrılınca davet adresi silinir');
+    await b.evaluate((k) => { location.hash = `#yol=ag&oda=${k}&rol=katil`; }, kod); await olsun(b, 'açık sekmeye yapıştırılan link odaya sokar', () => window.__sf?.oturum.durum === 'bagli'); console.log('davet: tamam');
+  } finally { sunucu.kill(); }
+};

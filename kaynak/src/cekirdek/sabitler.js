@@ -1,0 +1,19 @@
+// Oyunun tüm ayar sayıları. Hem tarayıcı hem Node testleri bunu kullanır.
+export const ADIM_DT = 1 / 60;
+export const HIZ = 5.2;
+export const ZIPLA_V = 8.4;          // tepe ≈ 1.68 m, düz zeminde erişim ≈ 4.1 m
+export const YERCEKIMI = 21;
+export const YARICAP = 0.34;
+export const BOY = 1.65;
+export const BASAMAK = 0.42;         // zıplamadan çıkılan basamak
+export const FENER_MENZIL = 15;
+export const FENER_KOS = Math.cos((21 * Math.PI) / 180);
+export const FENER_HARCAMA = 9;      // yakıt / sn (100 üzerinden)
+export const FENER_DOLUM = 22;
+export const YANKI_R = 7.5;
+export const YANKI_BEKLEME = 1.1;
+export const CAN = 3;
+export const ETKILESIM_R = 2.0;
+export const DIRILT_SURE = 1.6;
+export const AG_HZ = 20;
+export const SURUM = 1;              // iki oyuncunun dosyası uyuşmazsa uyarırız

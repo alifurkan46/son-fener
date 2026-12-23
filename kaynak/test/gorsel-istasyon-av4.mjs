@@ -1,0 +1,10 @@
+// İki gerçek sayfada iki bot bir görevi (ya da görevin sonunu) hızlandırılmış oynar; hata, takılma, altyazı ve görüntü denetimi.
+//   --bolum inis [--bas 0] [--hiz 3] [--sn 90] [--ters 1] [--secim birak,otur]
+import { hazirla } from './gorsel-istasyon-ortak.mjs'; import { kur, soz } from './gorsel-istasyon-av-ortak.mjs';
+const arg = (a, v) => { const i = process.argv.indexOf('--' + a); return i > 0 ? process.argv[i + 1] : v; };
+export default async ({ a, b, cek, bekle, git, kay = console.log }) => {
+  const bl = arg('bolum', 'inis'), sec = arg('secim', 'birak,birak').split(','); await hazirla({ a, b, git }, bl, { roller: arg('ters') ? ['aras', 'deniz'] : ['deniz', 'aras'] }); await kur([a, b]); if (+arg('bas', 0)) await a.evaluate((i) => window.__t.adim(i), +arg('bas'));
+  await bekle(0.6); for (const [s, x] of [[a, sec[0]], [b, sec[1]]]) await s.evaluate(([x, h]) => { window.__olay = []; window.__sf.sim.dinle((ad, v) => { if (['bolumSonu', 'oyunSonu', 'yenildik', 'dustu', 'adimBitti', 'kaleEvreBitti'].includes(ad)) window.__olay.push(ad + (v?.id ? ':' + v.id : '')); }); window.__t.hiz = h; window.__t.bot({ secim: x, atlar: true }); }, [x, +arg('hiz', 3)]);
+  const son = Date.now() + +arg('sn', 90) * 1000; let i = 0, once = '', ayni = 0; while (Date.now() < son) { await bekle(+arg('ara', 5)); const [x, y] = await Promise.all([a, b].map((s) => s.evaluate(() => ({ ...window.__t.bilgi(), ol: window.__olay.length, son: window.__olay.includes('bolumSonu') || window.__olay.includes('oyunSonu'), as: window.__sf.sim.ortak.asama })))); const ad = `av4-${bl}-${String(i++).padStart(2, '0')}`; await cek(a, ad + 'a'); await cek(b, ad + 'b'); kay(`${x.asama} ${x.adim} / ${y.adim} rob ${x.rob}/${y.rob} can ${x.can}/${y.can} fps ${x.fps}/${y.fps} çağrı ${x.cagri}/${y.cagri} ölçek ${x.olcek}`); if (x.son) { await bekle(1.5); await cek(a, `av4-${bl}-son-a`); await cek(b, `av4-${bl}-son-b`); break; } }
+  kay('A: ' + (await a.evaluate(() => window.__olay.join(' ')))); kay('B: ' + (await b.evaluate(() => window.__olay.join(' ')))); if (arg('soz')) await soz(b);
+};

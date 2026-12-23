@@ -1,0 +1,5 @@
+// node test/motor-cpu.mjs <sahne>: JS tarafında en çok süre yiyen işlevler
+import { ac } from './motor-tarayici.mjs'; const { p, hatalar, kapat } = await ac('test/motor-sahne.js', { sure: 100 });
+try { await p.evaluate(([a, q]) => window.__kur(a, q), [process.argv[2] || 'zindan', process.argv[3] || 'yuksek']); await p.waitForTimeout(1500); const c = await p.context().newCDPSession(p); await c.send('Profiler.enable'); await c.send('Profiler.setSamplingInterval', { interval: 200 }); await c.send('Profiler.start'); console.log(await p.evaluate(() => window.__olc(4))); const { profile: f } = await c.send('Profiler.stop');
+  const s = new Map(), t = f.timeDeltas; const no = new Map(f.nodes.map((n) => [n.id, n])); let top = 0; f.samples.forEach((i, k) => { const n = no.get(i).callFrame, a = n.functionName + ':' + n.lineNumber; s.set(a, (s.get(a) || 0) + t[k]); top += t[k]; }); console.log([...s].sort((a, b) => b[1] - a[1]).slice(0, 22).map(([a, v]) => ((v / top) * 100).toFixed(1).padStart(5) + '% ' + a).join('\n'));
+  } catch (e) { console.log(e.message.slice(0, 1500), hatalar.slice(0, 4)); } await kapat(); process.exit(0);

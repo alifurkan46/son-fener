@@ -1,0 +1,4 @@
+// Görünümün kullandığı bütün ses adları gerçekten var mı?
+import fs from 'fs'; import { ses } from '../src/ses/index.js'; const k = 'src/oyunlar/fener/'; let kotu = 0, n = 0; const dn = new Set(ses.donguAdlari());
+for (const f of [k + 'gorsel.js', ...fs.readdirSync(k + 'gorunum').map((x) => k + 'gorunum/' + x)]) { const s = fs.readFileSync(f, 'utf8'); for (const m of s.matchAll(/\b(?:C|cal|c\.ses|ses)\(\s*((?:[^,()]|\([^)]*\))*?)[,)]/g)) for (const q of m[1].matchAll(/'([\w-]{3,})'/g)) { if (/[<>]|===/.test(m[1]) && /^(b\d|ela|kerem|demir|tellal|fisilti|supurme|fener_kapisi)$/.test(q[1])) continue; n++; if (!ses.varMi(q[1])) { console.log('YOK', f, q[1]); kotu++; } } for (const m of s.matchAll(/(?:dongu|\bD)\('([\w]+)'/g)) { n++; if (!dn.has(m[1])) { console.log('DÖNGÜ YOK', f, m[1]); kotu++; } } }
+console.log(n, 'ad,', kotu, 'eksik'); process.exit(kotu ? 1 : 0);

@@ -1,0 +1,13 @@
+// Yeni oyuncu gibi ilk dakikalar: gerçek tıklama, tuş, fare. Bot yok (dövüşte kısa süre hariç).
+import { hazirla, bilgi } from './gorsel-istasyon-ortak.mjs';
+export default async ({ a, b, cek, bekle, git }) => {
+  await hazirla({ a, b, git }, 'inis', { roller: null }); for (const s of [a, b]) await s.evaluate(() => { window.__sf.girdi.kilitYok = true; window.__soz = []; const u = window.__sf.ui, e = u.altyazi.bind(u); u.altyazi = (k, m, n) => { if (m) window.__soz.push([+performance.now().toFixed(0), k, m]); return e(k, m, n); }; });
+  await a.locator('.rk').nth(0).click(); await b.locator('.rk').nth(1).click(); await a.waitForFunction(() => window.__sf.sim.ortak.asama === 'oyun');
+  await bekle(1.2); await cek(a, 'av1-01a'); await bekle(1.8); await cek(a, 'av1-02a'); await cek(b, 'av1-02b'); await bekle(3.2); await cek(a, 'av1-03a'); await cek(b, 'av1-03b');
+  const git2 = async (s, sn, zip) => { await s.keyboard.down('KeyW'); await s.keyboard.down('ShiftLeft'); await bekle(sn); if (zip) { await s.keyboard.press('Space', { delay: 80 }); await bekle(0.55); await s.keyboard.press('Space', { delay: 80 }); } await bekle(0.7); await s.keyboard.up('ShiftLeft'); await s.keyboard.up('KeyW'); };
+  await Promise.all([git2(a, 1.35, true), git2(b, 1.35, true)]); await bekle(0.6); await bilgi(a); await bilgi(b); await cek(a, 'av1-04a'); await cek(b, 'av1-04b');
+  await Promise.all([git2(a, 1.2, true), git2(b, 1.2, true)]); await bekle(1); await bilgi(a); await bilgi(b); await cek(a, 'av1-05a'); await cek(b, 'av1-05b');
+  await a.evaluate(() => window.__t.sim().ortak.adim < 1 && window.__t.adim(1)); await bekle(3.5); await cek(a, 'av1-06a'); await a.mouse.move(640, 360); await a.mouse.down(); await bekle(0.6); await cek(a, 'av1-07a'); await bekle(2.6); await a.mouse.up(); await cek(a, 'av1-08a'); await bilgi(a); await bekle(1.5); await b.mouse.move(640, 360); await b.mouse.down({ button: 'right' }); await bekle(0.4); await cek(b, 'av1-09b'); await b.mouse.up({ button: 'right' }); await bekle(6); await cek(a, 'av1-10a'); await cek(b, 'av1-10b');
+  await a.keyboard.press('Enter'); await bekle(0.3); await a.keyboard.type('sol tarafta 3 tane var 12345'); await cek(a, 'av1-11a'); await a.keyboard.press('Enter'); await bekle(0.5); await cek(b, 'av1-11b'); console.log('silah a', await a.evaluate(() => window.__sf.sim.oy[0].silah));
+  await b.keyboard.press('Escape'); await bekle(0.7); await cek(b, 'av1-12b'); await b.keyboard.press('Escape'); await bekle(0.4); await bilgi(a); await bilgi(b); console.log(JSON.stringify(await a.evaluate(() => window.__soz.map((x, i, l) => [i ? x[0] - l[i - 1][0] : 0, x[1], x[2]]))));
+};

@@ -1,0 +1,4 @@
+// Boş sahnede yalnız ekrana aktarım süresi: node test/ekran-aktarim.mjs <boy.html> "<bayraklar>" [kanal]
+import { chromium } from 'playwright-core'; import { pathToFileURL } from 'url';
+const [, , h, b = '', kanal = 'chrome'] = process.argv; const z = setTimeout(() => { console.log('ZAMAN', b); process.exit(4); }, 30000);
+try { const t = await chromium.launch({ channel: kanal, headless: false, args: ['--mute-audio', '--start-maximized', ...b.split(' ').filter(Boolean)] }); const c = await t.newContext({ viewport: null }); const s = []; for (const o of [{ olcek: 1 }]) { const p = await c.newPage(); await p.goto(pathToFileURL(h).href); s.push(await p.evaluate((q) => olc(q), o)); await p.close(); } console.log(`[${kanal}] ${b || '(düz)'}\n    tam ${s[0]}`); await t.close(); } catch (e) { console.log('HATA', b, String(e).slice(0, 140)); } clearTimeout(z); process.exit(0);

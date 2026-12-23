@@ -1,0 +1,9 @@
+// Misafir bölüm ortasında sayfayı yeniler: ilk karenin ne zaman çizildiği, takılmalar ve ekran.   BOLUM=b1 node araclar/iki-oyuncu.mjs test/cikti/fener.html test/gorsel-fener-yenile.mjs
+import { hazirla } from './gorsel-fener-oyna.mjs';
+export default async (D) => {
+  const { a, b, cek, bekle, hatalar } = D, t0 = Date.now(), say = (x, y = '') => console.log(((Date.now() - t0) / 1000).toFixed(1), x, JSON.stringify(y)); const bol = process.env.BOLUM || 'b1';
+  await b.addInitScript(() => { const L = (window.__iz = { g: [], d: [] }); let o = 0; const f = (t) => { requestAnimationFrame(f); if (o && t - o > 200) L.g.push([Math.round(o), Math.round(t - o)]); o = t; const u = window.__sf?.u; if (u && u.durum !== L.s) { L.s = u.durum; L.d.push([Math.round(t), u.durum]); } if (u?.motor && u.durum === 'oyun' && !L.sar) { L.sar = 1; L.c = []; const m = u.motor, e = m.ciz; m.ciz = function (...q) { const x = performance.now(); const r = e.apply(this, q); if (L.c.length < 400) L.c.push([Math.round(x), Math.round(performance.now() - x), m.renderer.info.render.calls]); return r; }; } }; requestAnimationFrame(f); });
+  await hazirla(D, bol, 0, ['birak', 'birak'], 1); await bekle(4); say('ilk açılış', await b.evaluate(() => ({ d: __iz.d, takilma: __iz.g })));
+  await b.reload(); await b.waitForFunction(() => window.__sf?.sim?.bagli === true && window.__sf.u.g && window.__sf.u.durum === 'oyun', null, { timeout: 60000 }); say('oyun', await b.evaluate(() => Math.round(performance.now()))); for (const [i, w] of [0, 1, 1.5, 3].entries()) { await bekle(w); const t = await b.evaluate(() => Math.round(performance.now())); await cek(b, `fk-yn-${bol}-${i}`); say('kare ' + i, t); }
+  say('yenileme', await b.evaluate(() => ({ d: __iz.d, takilma: __iz.g, ciz: (__iz.c || []).filter((q, i) => i < 6 || q[1] > 80).slice(0, 25), ikinci: (__iz.c || []).length }))); say('hata', hatalar.length);
+};

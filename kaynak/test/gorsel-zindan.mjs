@@ -1,0 +1,7 @@
+// Zindan görsel turu. KAT=1..4 SAHNE=giris,oda1,... node araclar/iki-oyuncu.mjs test/cikti/zindan.html test/gorsel-zindan.mjs
+import { hazirla, botPaketi, botTak, ist } from './gorsel-zindan-yardim.mjs';
+export default async ({ a, b, cek, bekle, git }) => {
+  const kat = +(process.env.KAT || 1), odalar = (process.env.ODA || '').split(',').filter(Boolean), sinif = (process.env.SINIF || 'sovalye,buyucu').split(','), sn = (process.env.SN || '1.5,5').split(',').map(Number), ek = process.env.EK || '';
+  a.on('console', (m) => { if (m.type() === 'warning') console.log('uyarı A', m.text().slice(0, 300)); }); await git('zindan', 'kat' + kat); if (process.env.TOHUM) void 0; await bekle(3.2); if (process.env.GIRIS) { await cek(a, `z${ek}-k${kat}-giris-a`); await cek(b, `z${ek}-k${kat}-giris-b`); console.log(JSON.stringify(await ist(a))); }
+  const kod = await botPaketi(); let bot = false; for (const o of odalar) { const r = await hazirla(a, { sinif, oda: +o, kartsiz: !process.env.KART, ic: 3.4 }); if (o === odalar[0]) console.log(r.yol.join(' ')); if (!bot) { bot = true; await botTak(a, kod, { sinif: sinif[0], rol: 0 }); await botTak(b, kod, { sinif: sinif[1], rol: 1 }); } let t = 0; for (const s of sn) { await bekle(s - t); t = s; await cek(a, `z${ek}-k${kat}-o${o}-${s}-a`); if (!process.env.TEK) await cek(b, `z${ek}-k${kat}-o${o}-${s}-b`); } console.log(o, JSON.stringify(await ist(a))); }
+};

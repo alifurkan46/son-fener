@@ -1,0 +1,3 @@
+// Gerçek tık -13 dB civarı ölçülür (denek), temiz ses -34 dB'nin altında kalır.
+// Sürekli çalgılarda nota başı/sonu ve kaydırmalarda tık var mı?
+export default async ({ s, kontrol }) => { for (const [a, k] of [['fener_huzun', 'ney'], ['menu', 'ney'], ['menu', 'pad'], ['menu', 'sicak'], ['fener_firtina', 'kem'], ['fener_firtina', 'boru'], ['miras_radyo#1', 'kl'], ['miras_radyo#2', 'isl'], ['miras_radyo#2', 'ak'], ['miras_radyo#0', 'org'], ['bogaz', 'lead'], ['bogaz', 'sbas'], ['zindan', 'koromel'], ['istasyon', 'hava'], ['istasyon', 'dem']]) { const r = await s.evaluate(([x, y, n]) => S.tikTek(x, y, n), [a, k, a === 'menu' || a === 'zindan' ? 62 : 30]); console.log(JSON.stringify(r)); kontrol(`${a}/${k} tıksız`, r.nota > 0 && r.dB < -28 && r.denekdB > -20); } };

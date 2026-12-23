@@ -1,0 +1,6 @@
+// node test/motor-sozlesme.mjs [--http]: Motor API sözleşme testi. Varsayılan: file:// + gömülü varlık (oyunun gerçek açılış biçimi). Görüntü: test/cikti/motor-sozlesme.jpg
+import { ac } from './motor-tarayici.mjs'; import path from 'path';
+const d = process.argv.includes('--http') ? null : ['hdr_night.exr', 'zindan.glb', 'animasyon.glb', 'k_Knight.glb', 'k_Mage.glb', 'k_Rogue_Hooded.glb', 'k_Barbarian.glb', 'k_Skeleton_Warrior.glb', 'nrm_0003.webp', 't_sedan_granito.glb'];
+const { p, hatalar, kapat, cikti } = await ac('test/motor-sozlesme.js', { sure: 110, dosya: d, bayrak: ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--disable-gpu-vsync', '--disable-frame-rate-limit', '--allow-file-access-from-files'] }); let kotu = 0;
+try { console.log(await p.evaluate(() => location.protocol)); const S = await p.evaluate(() => window.__sozlesme()); for (const [a, k, n] of S) { if (!k) kotu++; console.log(k ? '  tamam ' : '  HATA  ', a, n ? `(${n})` : ''); } await p.screenshot({ path: path.join(cikti, 'motor-sozlesme.jpg'), type: 'jpeg', quality: 90 }); console.log(`${S.length - kotu}/${S.length} geçti`); } catch (e) { console.log('ÇÖKTÜ', e.message.slice(0, 1200)); kotu++; }
+const h = hatalar.filter((x) => !/X3595/.test(x)); if (h.length) { console.log('konsol:', h.slice(0, 5)); kotu++; } await kapat(); process.exit(kotu ? 1 : 0);

@@ -1,0 +1,47 @@
+// Tarayıcıda çalışan ölçüm yardımcıları (test/ses-tarayici.mjs paketler).
+import { SesMotoru, TEMALAR, Calan, ses } from '../src/ses/index.js';
+import { kWeighting } from 'plinkfx/meter';
+const SR = 48000; const dB = (x) => 20 * Math.log10(Math.max(1e-9, x));
+let ortak = null, paylas = false;
+const kopru = async (sn) => { const o = new OfflineAudioContext(2, Math.round(sn * SR), SR), m = new SesMotoru(o); m._cevrimdisi = true; m._kur(); if (ortak) { m.u.kapat(); m.u = m._e.u = m._dg.u = ortak; } else if (paylas) ortak = m.u; await 0;  await m.u.iste('o:salon', { tur: 'oda', ad: 'salon' }).soz; await m.u.iste('o:acik', { tur: 'oda', ad: 'acik' }).soz; await 0; return { o, m }; };
+function suzK(x) { let y = x; for (const [b0, b1, b2, a1, a2] of kWeighting(SR)) { const z = new Float32Array(y.length); let s1 = 0, s2 = 0; for (let i = 0; i < y.length; i++) { const v = y[i], w = b0 * v + s1; s1 = b1 * v - a1 * w + s2; s2 = b2 * v - a2 * w; z[i] = w; } y = z; } return y; }
+export function fft(re, im) { const n = re.length; for (let i = 1, j = 0; i < n; i++) { let b = n >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; } } for (let l = 2; l <= n; l <<= 1) { const a = (-2 * Math.PI) / l; for (let i = 0; i < n; i += l) for (let k = 0; k < l / 2; k++) { const c = Math.cos(a * k), s = Math.sin(a * k), p = i + k, q = p + l / 2, r = re[q] * c - im[q] * s, t = re[q] * s + im[q] * c; re[q] = re[p] - r; im[q] = im[p] - t; re[p] += r; im[p] += t; } } }
+const BANT = [[20, 60], [60, 150], [150, 400], [400, 1000], [1000, 2500], [2500, 6000], [6000, 16000]];
+function olc(buf, { a = 0, b = buf.duration } = {}) {
+  const i0 = Math.round(a * SR), i1 = Math.min(buf.length, Math.round(b * SR)), L = buf.getChannelData(0).subarray(i0, i1), R = buf.getChannelData(1).subarray(i0, i1); let tepe = 0, nan = 0, dcL = 0, tik = 0, ll = 0, rr = 0, lr = 0;
+  for (let i = 0; i < L.length; i++) { const x = L[i], y = R[i]; if (x !== x || y !== y) nan++; tepe = Math.max(tepe, Math.abs(x), Math.abs(y)); dcL += x; ll += x * x; rr += y * y; lr += x * y; if (i > 1) tik = Math.max(tik, Math.abs(x - 2 * L[i - 1] + L[i - 2])); }
+  const kl = suzK(L), kr = suzK(R), W = Math.round(0.4 * SR), H = W >> 2, bl = []; for (let i = 0; i + W <= L.length; i += H) { let s = 0; for (let j = i; j < i + W; j++) s += kl[j] ** 2 + kr[j] ** 2; bl.push(s / W); }
+  const lu = (e) => -0.691 + 10 * Math.log10(Math.max(1e-12, e)), g1 = bl.filter((e) => lu(e) > -70), o1 = g1.reduce((x, y) => x + y, 0) / (g1.length || 1), g2 = g1.filter((e) => lu(e) > lu(o1) - 10), o2 = g2.reduce((x, y) => x + y, 0) / (g2.length || 1), sir = bl.map(lu).sort((x, y) => x - y);
+  let sus = 0, enSus = 0; for (const e of bl) { if (lu(e) < -55) { sus += 0.1; enSus = Math.max(enSus, sus); } else sus = 0; }
+  const N = 4096, gu = new Float64Array(N / 2), re = new Float64Array(N), im = new Float64Array(N); for (let i = 0, ad = Math.max(N, Math.floor(L.length / 220)); i + N < L.length; i += ad) { for (let j = 0; j < N; j++) { re[j] = (L[i + j] + R[i + j]) * 0.5 * (0.5 - 0.5 * Math.cos((2 * Math.PI * j) / N)); im[j] = 0; } fft(re, im); for (let j = 0; j < N / 2; j++) gu[j] += re[j] ** 2 + im[j] ** 2; }
+  const top = gu.reduce((x, y) => x + y, 0) || 1, bant = BANT.map(([x, y]) => { let s = 0; for (let j = Math.ceil((x * N) / SR); j < (y * N) / SR; j++) s += gu[j]; return +(10 * Math.log10(s / top + 1e-9)).toFixed(0); });
+  return { tepe: +dB(tepe).toFixed(1), lufs: +lu(o2).toFixed(1), enYuksek: +(sir.at(-1) ?? -99).toFixed(1), p10: +(sir[Math.floor(sir.length * 0.1)] ?? -99).toFixed(1), sessiz: +enSus.toFixed(1), kor: +(lr / Math.sqrt(ll * rr + 1e-12)).toFixed(2), tik: +tik.toFixed(3), dc: +(dcL / L.length).toFixed(5), nan, bant };
+}
+function resim(buf, ad) { // dalga + spektrogram
+  const W = 1100, H = 250, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d'); c.fillStyle = '#0a0e16'; c.fillRect(0, 0, W, H); const x = buf.getChannelData(0), y = buf.getChannelData(1), N = 2048, re = new Float64Array(N), im = new Float64Array(N), im2 = c.createImageData(W, 170);
+  for (let i = 0; i < W; i++) { const o = Math.floor((i / W) * (x.length - N)); for (let j = 0; j < N; j++) { re[j] = (x[o + j] + y[o + j]) * 0.5 * (0.5 - 0.5 * Math.cos((2 * Math.PI * j) / N)); im[j] = 0; } fft(re, im); for (let k = 0; k < 170; k++) { const f = 40 * (14000 / 40) ** (1 - k / 170), b = Math.min(N / 2 - 1, (f * N) / SR), d = 10 * Math.log10(re[b | 0] ** 2 + im[b | 0] ** 2 + 1e-9), v = Math.max(0, Math.min(1, (d + 22) / 62)), q = (k * W + i) * 4; im2.data[q] = 255 * Math.min(1, v * 1.7); im2.data[q + 1] = 255 * v ** 1.6; im2.data[q + 2] = 90 * v + 40 * (1 - v); im2.data[q + 3] = 255; } let m = 0; for (let j = 0, s = Math.floor(x.length / W); j < s; j += 4) m = Math.max(m, Math.abs(x[Math.floor((i * x.length) / W) + j] || 0)); c.fillStyle = '#7fc8d8'; c.fillRect(i, 212 - m * 36, 1, m * 72 + 1); }
+  c.putImageData(im2, 0, 0); c.fillStyle = '#fff'; c.font = '13px sans-serif'; c.fillText(`${ad}  (${buf.duration.toFixed(0)} sn)`, 6, 14); return cv.toDataURL('image/jpeg', 0.85);
+}
+const parca = (ad) => { const [t, i] = ad.split('#'), T = TEMALAR[t]; return T.liste ? T.liste[+(i || 0)] : T; };
+window.S = {
+  ses, TEMALAR, adlar: () => Object.keys(TEMALAR).flatMap((t) => (TEMALAR[t].liste ? TEMALAR[t].liste.map((_, i) => `${t}#${i}`) : [t])),
+  // senaryo: [[saniye, gerilim], ...]
+  async tema(ad, { sn = 60, ger = [[0, 0.5]], tek = null, resimli = false } = {}) {
+    const p = parca(ad), { o, m } = await kopru(sn), c = new Calan(o, p, { cikis: m._mzB, yanki: m._salG, uretim: m.u, gerilim: ger[0][1], tohum: 7 }), t0 = performance.now(); await c.hazirlik().hepsi; const hz = performance.now() - t0; let enNota = 0;
+    if (tek !== null) c.kat = [c.kat[tek]]; c.basla(0.05); const kur = (t) => { for (const [a, g] of ger) if (t >= a - 0.3) c.gerilim = g; c.planla(Math.min(sn, t + 0.55)); }; kur(0); for (let t = 0.25; t < sn; t += 0.25) o.suspend(t).then(() => { kur(o.currentTime); enNota = Math.max(enNota, c.sesler.size); o.resume(); }); // canlıdaki gibi azar azar yerleştir
+    const t1 = performance.now(), b = await o.startRendering(), rs = performance.now() - t1, r = { ad, ...olc(b), hazirMs: Math.round(hz), cpu: +((rs / 10 / sn)).toFixed(2), nota: c.notaSayisi, enNota, kacan: c.kacan, MB: +(m.u.bayt / 1048576).toFixed(0) }; if (ger.length > 1) r.parcalar = ger.map(([a, g], i) => { const q = olc(b, { a: a + 1.5, b: ger[i + 1]?.[0] ?? sn }); return `g${g}: ${q.lufs}`; }); if (resimli) r.resim = resim(b, ad); if (!paylas) m.u.kapat(); return r;
+  },
+  // Tık ölçüsü: çalgıların kendi sesi ~8,5 kHz'te biter; dalgada süreksizlik olursa 11 kHz üstüne sıçrar.
+  // Dönen dB: (11 kHz üstü en yüksek tepe) / (sesin tepesi). denek=true: ortadan sert kesilmiş kopya (ölçü tıkı yakalıyor mu?)
+  async tikTek(ad, id, sn = 30) {
+    const p = parca(ad), i = p.katmanlar.findIndex((k) => k.id === id), { o, m } = await kopru(sn); const c = new Calan(o, p, { cikis: o.destination, yanki: o.createGain(), uretim: m.u, gerilim: 1, tohum: 5 }); await c.hazirlik().hepsi; c.kat = [c.kat[i]]; c.basla(0.05); c.planla(sn); const b = await o.startRendering(); m.u.kapat();
+    const bak = (x) => { const w = (2 * Math.PI * 11000) / SR, cs = Math.cos(w), al = Math.sin(w) / 1.414; let y = x; for (let t = 0; t < 4; t++) { const z = new Float32Array(y.length); let z1 = 0, z2 = 0; const a0 = 1 + al, b0 = (1 + cs) / 2 / a0, b1 = -(1 + cs) / a0, a1 = (-2 * cs) / a0, a2 = (1 - al) / a0; for (let j = 0; j < y.length; j++) { const v = y[j], q = b0 * v + z1; z1 = b1 * v - a1 * q + z2; z2 = b0 * v - a2 * q; z[j] = q; } y = z; } let h = 0, t = 0, yer = 0; for (let j = 0; j < x.length; j++) { t = Math.max(t, Math.abs(x[j])); if (Math.abs(y[j]) > h) { h = Math.abs(y[j]); yer = j; } } return [+dB(h / (t + 1e-9)).toFixed(1), +(yer / SR).toFixed(2)]; };
+    const x = b.getChannelData(0), k = x.slice(); let n = 0, en = 0; for (let j = 0; j < k.length; j++) if (Math.abs(k[j]) > en) { en = Math.abs(k[j]); n = j; } k.fill(0, n); const [d, yer] = bak(x), [dn] = bak(k); return { ad, id, dB: d, sn: yer, denekdB: dn, nota: c.notaSayisi };
+  },
+  paylas(x) { paylas = x; if (!x) { ortak?.kapat(); ortak = null; } },
+  async katmanlar(ad, sn = 45, g = 1) { const p = parca(ad), l = []; paylas = true; for (let i = 0; i < p.katmanlar.length; i++) { const r = await this.tema(ad, { sn, ger: [[0, g]], tek: i }); l.push(`${p.katmanlar[i].id} ${r.lufs}/${r.enYuksek}`); } ortak?.kapat(); ortak = null; paylas = false; return l; },
+  async efekt(sahne, sn = 6, resimli = false) { // sahne: kaynak metni (m, o) => {}
+    const { o, m } = await kopru(sn), fn = (0, eval)(sahne); await fn(m, o, 0); await new Promise((r) => setTimeout(r, 30)); while (m.u.kuyruk.length + m.u.bekleyen.size) await new Promise((r) => setTimeout(r, 10)); await fn(m, o, 1); const t1 = performance.now(), b = await o.startRendering(), r = { ...olc(b), cpu: +((performance.now() - t1) / 10 / sn).toFixed(2) }; const L = b.getChannelData(0), R = b.getChannelData(1); let l = 0, q = 0; for (let i = 0; i < L.length; i++) { l += L[i] ** 2; q += R[i] ** 2; } r.sagSol = +(10 * Math.log10((q + 1e-9) / (l + 1e-9))).toFixed(1); if (resimli) r.resim = resim(b, 'efekt'); m.u.kapat(); return r;
+  },
+};
+if (location.search === '?kilit') { S.ses.muzik('menu', { gerilim: 0.2 }); S.y = S.ses.dongu('yagmur', { guc: 0.5 }); S.ilk = S.ses.cal('hit'); }
