@@ -1,0 +1,19 @@
+// node neredeyiz/test/ekran.mjs [mod] : üç oyuncu (yerel hat) gerçek tıklamalarla bir oyun oynar, her aşamanın resmini alır.
+import { sunucu, tarayici, sayfa, cek, asama, tikla, dogru, bekle, hatalar } from './ortak.mjs';
+const mod = process.argv[2] || 'duello', s = await sunucu(), t = await tarayici(); const z = setTimeout(() => { console.log('ZAMAN AŞIMI', hatalar.slice(0, 8)); process.exit(3); }, 100000); const c = await t.newContext({ viewport: { width: 1440, height: 810 }, locale: 'tr-TR' }); const L = [];
+try {
+  const a = await sayfa(c, 'A', s.adres + '#yol=yerel'); L.push(a); await bekle(3500); await a.fill('#ad', 'Deniz'); await cek(a, mod + '-0-giris'); await a.getByRole('button', { name: /Parti kur/ }).click(); await asama(a, 'lobi'); const kod = await a.evaluate(() => __nrd.kod);
+  for (const ad of ['Mert', 'Ece']) { const p = await sayfa(c, ad, s.adres + '#yol=yerel&oda=' + kod); L.push(p); await p.locator('input').first().fill(ad); await p.keyboard.press('Enter'); await asama(p, 'lobi'); } await a.locator(`[data-k=mod${mod}]`).click(); await bekle(300); await cek(a, mod + '-1-lobi'); await cek(L[1], mod + '-1b-lobi');
+  if (mod === 'klasik' || mod === 'birlikte') await a.locator('[data-k=tur3]').click(); if (mod === 'duello') await a.locator('[data-k=can3000]').click(); await a.locator('[data-k=basla]').click();
+  for (let tur = 1; tur < 30; tur++) {
+    await Promise.all(L.map((p) => asama(p, ['oyun', 'final'], 45000))); if (await a.evaluate(() => __nrd.s.asama) === 'final') break; const g = await dogru(a); if (tur === 1) { await bekle(1800); await cek(a, mod + '-2-oyun'); for (let i = 0; i < 2; i++) { await a.keyboard.press('KeyW'); await bekle(900); } await cek(a, mod + '-2b-yuru'); await L[1].locator('.sohbet input').fill('Burası neresi ya'); await L[1].keyboard.press('Enter'); await L[2].locator('.ifadeler button').nth(1).click(); }
+    const hedef = [g, [Math.max(-150, g[0] - 6), Math.max(-50, g[1] - 5)], mod === 'ulke' ? [g[0] > 60 ? 2.3 : 100, g[0] > 60 ? 47 : 60] : [-g[0] * 0.6, 20]]; if (mod === 'ulke') hedef[1] = tur % 3 ? g : hedef[2];
+    if (mod === 'birlikte') { await tikla(L[1], hedef[1]); await bekle(300); if (tur === 1) await cek(a, mod + '-3-pim'); for (const p of L) await p.locator('.tahmin').click(); }
+    else for (const i of [0, 1, 2]) { const p = L[i]; if (await p.evaluate(() => { const k = __nrd.s.kisiler.find((x) => x.id === __nrd.ben); return __nrd.s.asama !== 'oyun' || k.elendi; })) continue; await tikla(p, hedef[i]); if (tur === 1 && !i) await cek(p, mod + '-3-pim'); await p.locator('.tahmin').click(); }
+    await Promise.all(L.map((p) => asama(p, ['sonuc', 'final']))); await bekle(tur === 1 ? 2200 : 500); if (tur === 1) { await cek(a, mod + '-4-sonuc'); await cek(L[2], mod + '-4b-sonuc'); } console.log('tur', tur, await a.evaluate(() => JSON.stringify(__nrd.s.sonuc?.tahminler.map((x) => [x.id, Math.round(x.km), x.puan, x.hasar])) + JSON.stringify(__nrd.s.sonuc?.takim || __nrd.s.takimCan || '')));
+    for (const p of L) await p.evaluate(() => { const d = [...document.querySelectorAll('.sonuc-kart .dugme.ana')].at(-1); if (d && !d.disabled && !d.hidden) d.click(); }); await bekle(300);
+  }
+  await Promise.all(L.map((p) => asama(p, 'final'))); await bekle(1500); await cek(a, mod + '-5-final'); await cek(L[2], mod + '-5b-final'); console.log('final', await L[2].evaluate(() => JSON.stringify(__nrd.s.final.sira.map((k) => [k.ad, k.sira, k.can, k.puan, k.dogru]))));
+  await a.getByRole('button', { name: 'Yeniden oyna' }).click(); await Promise.all(L.map((p) => asama(p, ['hazirlik', 'oyun']))); console.log('yeniden oyna çalıştı');
+} catch (e) { console.log('HATA', String(e).slice(0, 500)); for (let i = 0; i < L.length; i++) await cek(L[i], mod + '-hata' + i).catch(() => {}); process.exitCode = 1; }
+console.log('sayfa hataları', hatalar.length, [...new Set(hatalar)].slice(0, 8)); clearTimeout(z); await t.close(); s.kapat();

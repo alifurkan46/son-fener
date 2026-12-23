@@ -11,3 +11,10 @@ Hepsi CC0 (kamu malı); yapımcılarına teşekkürler.
 ## Seslendirme
 Karakter sesleri **yapay zekâ ile üretilmiştir**; hiçbir gerçek kişiye ait değildir ve kimseyi taklit etmez.
 Ses modeli: Seslen TTS (github.com/seslen-tr/seslen-tts), kod MIT, model CC BY-SA 4.0.
+
+## Neredeyiz?
+- Sokak görüntüleri: Panoramax katkıcıları (panoramax.fr), CC BY-SA 4.0 / Licence Ouverte 2.0 / CC0; ünlü yerler: Wikimedia Commons, her görüntünün kendi lisansı. Çekenin adı ve lisansı her turun sonunda yazar. Görüntüler dosyaya gömülmez, kendi sunucularından açılır.
+- `kaynak/neredeyiz/veri/konumlar.json`: Panoramax kataloğundan seçilmiş konum listesi, ODbL 1.0 ile paylaşılır.
+- Harita: OpenFreeMap, © OpenMapTiles, veri © OpenStreetMap katkıcıları (ODbL)
+- Ülke sınırları ve yer adları: Natural Earth (kamu malı)
+- Kod: MapLibre GL JS (BSD-3-Clause), PeerJS (MIT). Yazı tipi: Overpass (SIL OFL)
