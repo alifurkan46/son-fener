@@ -35,11 +35,24 @@ class Temel {
   }
 }
 
+// Kısılmayan saat: pencere küçültülünce tarayıcı sayfa zamanlayıcılarını dakikada bire düşürür, işçi (Worker) saati etkilenmez.
+function nabizKur(ms, is) {
+  let w, z; const el = globalThis.document, gor = () => { if (!el.hidden) is(); };
+  try { const u = URL.createObjectURL(new Blob([`setInterval(()=>postMessage(0),${ms})`])); w = new Worker(u); w.onmessage = is; w.onerror = () => { w.terminate(); w = null; z ||= setInterval(is, ms); }; } catch { z = setInterval(is, ms); z.unref?.(); }
+  el?.addEventListener?.('visibilitychange', gor);
+  return () => { w?.terminate(); clearInterval(z); el?.removeEventListener?.('visibilitychange', gor); };
+}
+
 // Aracı sunucu (PeerJS) yalnız buluşturur; veri doğrudan iki bilgisayar arasında akar. Aracı düşerse süren oyuna dokunulmaz.
 export class PeerTasima extends Temel {
   constructor(host, kod) {
     super(); this.host = host; this.kod = kod; this.kapandi = false; this.deneme = 0;
-    this._kur();
+    this._kur(); this._nabizDur = nabizKur(4000, () => this._nabiz());
+  }
+  // Odayı aracıda canlı tutar: "buradayım" sinyali; hat düşmüşse aynı kodla hemen geri bağlanır.
+  _nabiz() {
+    const p = this.peer; if (this.kapandi || !p || p.destroyed) return;
+    if (p.disconnected) { if (!this.canli && this.acildi && Date.now() - (this._gb || 0) > 3500) { this._gb = Date.now(); try { p.reconnect(); } catch { /* hâlâ bağlanıyor */ } } } else if (p.open) try { p.socket?.send?.({ type: 'HEARTBEAT' }); } catch { /* sonraki vuruşta */ }
   }
   get canli() { return !!this.c?.open && !this.kopuk; }
   _kur() {
@@ -62,7 +75,7 @@ export class PeerTasima extends Temel {
     p.on('error', (e) => {
       if (this.kapandi || this.peer !== p || this.canli) return; // veri yolu sağlam: aracıya sessizce yeniden bağlanılır
       const tur = e.type;
-      if (this.kopuk || tur === 'network' || tur === 'server-error' || tur === 'socket-error' || tur === 'socket-closed') { this._tekrar(tur); return; }
+      if (this.kopuk || (tur === 'unavailable-id' && this.acildi) /* davet edilen kod değişmesin */ || tur === 'network' || tur === 'server-error' || tur === 'socket-error' || tur === 'socket-closed') { this._tekrar(tur); return; }
       this.onhata({ tur, mesaj: String(e.message || '') });
     });
   }
@@ -88,7 +101,7 @@ export class PeerTasima extends Temel {
   canlandi() { this.kopuk = false; this.deneme = 0; clearTimeout(this._tz); } // kopmuş sanılan hat aslında çalışıyormuş
   _yolla(s) { if (this.c?.open) this.c.send(s); }
   ara(akis) { return this.c ? this.peer.call(this.c.peer, akis) : null; } // sesli konuşma
-  kapat() { this.kapandi = true; clearTimeout(this._tz); clearTimeout(this._bz); const p = this.peer; setTimeout(() => p?.destroy(), 200); }
+  kapat() { this.kapandi = true; clearTimeout(this._tz); clearTimeout(this._bz); this._nabizDur?.(); const p = this.peer; setTimeout(() => p?.destroy(), 200); }
 }
 
 export class WsTasima extends Temel {

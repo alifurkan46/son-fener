@@ -6,7 +6,7 @@ const HATIRLA = 'sf-oda';
 export const WEB = 'https://alifurkan46.github.io/son-fener/'; // oyunun herkese açık adresi: dosyadan açan da arkadaşını buraya çağırabilir
 
 const HATA = {
-  'peer-unavailable': ['Bu kodla açık bir oda bulunamadı', 'Kodu bir daha kontrol et. Arkadaşının “Oda kur” ekranında beklediğinden emin ol, sonra yeniden dene.'],
+  'peer-unavailable': ['Bu kodla açık bir oda bulunamadı', 'Odayı kuran oyunu kapattıysa ya da yeniden açtıysa eski kod çalışmaz: ondan yeni davet iste. Kodu elle yazdıysan harf harf karşılaştır.'],
   dolu: ['Bu oda dolu', 'Odada zaten iki kişi var. Arkadaşından yeni bir oda kurmasını iste.'],
   surum: ['Oyun dosyalarınız farklı sürümde', 'Biriniz OYNA.html dosyasının güncel hâlini ötekine yeniden göndersin; ikiniz de o dosyayı açın.'],
   network: ['İnternete ulaşılamıyor', 'Wi-Fi ya da kablo bağlantını kontrol et. İnternet gelince “Yeniden dene”ye bas.'],
@@ -34,7 +34,7 @@ export class Baglanti {
   }
   _adres() { return location.origin.replace(/^http/, 'ws'); }
   kur(kod = kodUret(), yol = this.yol) { this._dolu = 0; this._ac(true, kod, yol); }
-  katil(kod, yol = this.yol) { this._dolu = 0; this._ac(false, kodDuzelt(kod), yol); }
+  katil(kod, yol = this.yol) { this._dolu = 0; this._bulSon = Date.now() + 30000; this._ac(false, kodDuzelt(kod), yol); }
   _ac(host, kod, yol) {
     this._birak(); this.host = host; this.kod = kod; this.yol = yol; this.hazir = false; this.olay('kod', kod);
     const S = yol === 'ag' ? WsTasima : yol === 'yerel' ? YerelTasima : PeerTasima; let t;
@@ -53,6 +53,8 @@ export class Baglanti {
     if (tur === 'unavailable-id' && this.o.durum !== 'bagli') { if (this._deneme++ < (this._geri ? 30 : 12)) { const k = this._geri ? this.kod : kodUret(); clearTimeout(this._gz); this._gz = setTimeout(() => this._ac(true, k, this.yol), this._geri ? 2500 : 100); return; } }
     // Sekmesini kapatıp hemen dönen oyuncunun eski yeri birkaç saniye dolu görünür: biraz bekleyip yeniden dene.
     if (tur === 'dolu' && !this.host && this.o.durum === 'baglaniyor' && this._dolu < 6) { this._dolu++; clearTimeout(this._gz); this._gz = setTimeout(() => this._ac(false, this.kod, this.yol), 2500); this.olay('yavas', { metin: 'Oda şu an dolu görünüyor. Birkaç saniye sonra yeniden bakıyoruz…' }); return; }
+    // Kuranın hattı bir anlığına düşmüş ya da oda henüz açılmamış olabilir: hemen pes etme, biraz ara.
+    if (tur === 'peer-unavailable' && !this._geri && !this.host && this.o.durum === 'baglaniyor' && Date.now() < (this._bulSon || 0)) { clearTimeout(this._gz); this._gz = setTimeout(() => this._ac(false, this.kod, this.yol), 2000); this.olay('yavas', { metin: `${this.kod} kodlu oda henüz görünmüyor, aramaya devam ediyoruz. Arkadaşının oyunu açık olmalı…` }); return; }
     // İkisi de sayfayı yenilediyse misafir kurandan önce dönebilir: oda yeniden açılana dek bekle.
     if (tur === 'peer-unavailable' && this._geri && !this.host && this.o.durum === 'baglaniyor' && Date.now() < this._geriSon) { clearTimeout(this._gz); this._gz = setTimeout(() => this._ac(false, this.kod, this.yol), 2000); this.olay('yavas', { metin: 'Arkadaşın henüz odaya dönmedi. O dönünce kendiliğinden bağlanacaksınız…' }); return; }
     if (this.o.durum === 'koptu' && tur !== 'zaman' && tur !== 'surum') { if (tur === 'dolu' && this.yol === 'internet') { /* yerimize başkası girmiş */ } else return; } // geri dönüş denemeleri sürüyor
